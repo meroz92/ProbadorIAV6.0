@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Probador con IA</title>
+<style>
+:root{--bg:#f2f4f7;--card:#fff;--ink:#16202c;--mut:#64707e;--line:#d9dfe6;--acc:#2447e8;--accI:#fff;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#10151c;--card:#19212b;--ink:#e9eef4;--mut:#93a0ae;--line:#2a3441;--acc:#7c93ff;--accI:#0d1220;--err:#ff8a80}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:18px 14px calc(40px + env(safe-area-inset-bottom,0px))}
+h1{font-size:1.6rem;margin:6px 0 10px;letter-spacing:-.02em}
+h2{font-size:1.05rem;margin:0 0 10px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+summary{cursor:pointer;font-weight:600}
+label{display:block;font-size:.88rem;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px}
+textarea{min-height:76px;resize:vertical}
+button{font:inherit;border:0;border-radius:10px;padding:12px 14px;background:var(--acc);color:var(--accI);font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chk{display:flex;gap:8px;align-items:center;font-size:.88rem;color:var(--mut);margin-top:8px}.chk input{width:auto}.chk label{margin:0}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px}
+#tabs button{padding:10px 2px;font-size:.88rem}
+#photoBox{display:flex;gap:12px;align-items:center}
+#photoBox img{width:96px;height:128px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+img[hidden]{display:none}
+.look{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.look header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600}
+img.res{width:100%;border-radius:10px;margin-top:10px;display:block}
+.refs,.gr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.ref img,.hi img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.ref select{margin:6px 0;padding:8px;font-size:.85rem}
+.box{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.st,.note{font-size:.85rem;color:var(--mut);margin:8px 0 0}
+.err{color:var(--err)}
+.mini{padding:8px 10px;font-size:.88rem;width:100%}
+a{display:block;text-decoration:none}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:10}
+#sheet[hidden]{display:none}
+.sh{background:var(--card);width:100%;max-width:560px;margin:0 auto;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px));border-radius:16px 16px 0 0;display:grid;gap:8px}
+.sh p{margin:0 0 4px;font-weight:600}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:8px 0}
+.chip{width:auto;flex:none;white-space:nowrap}
+#tabs button{display:flex;flex-direction:column;align-items:center;gap:2px}
+.ic{font-size:1.25rem}
+input[type=color]{padding:3px;height:44px}
+#vw{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px}
+#vw[hidden]{display:none}
+#vwi{max-width:100%;max-height:76vh;object-fit:contain;border-radius:10px}
+#vwt{color:#fff;font-size:.85rem;margin:0;text-align:center}
+#vw .row{width:100%;max-width:420px}
+</style>
+</head>
+<body>
+<main>
+<h1>Probador con IA</h1>
+<details>
+<summary>⚙️ Ajustes</summary>
+<label for="prov">Proveedor</label>
+<select id="prov"><option value="openai">OpenAI (ChatGPT)</option><option value="gemini">Google Gemini</option></select>
+<label for="key">API key</label>
+<input id="key" type="password" autocomplete="off" placeholder="Pega tu API key">
+<label for="model">Modelo de imágenes</label>
+<input id="model" autocapitalize="off" autocomplete="off">
+<label for="m2">Modelo de análisis (tallas y estilo)</label>
+<input id="m2" autocapitalize="off" autocomplete="off">
+<div class="chk"><input id="rem" type="checkbox"><label for="rem">Recordar la key en este navegador</label></div>
+<p class="note">La key solo se envía al proveedor elegido. Todo lo demás se guarda en este navegador.</p>
+<h2 style="margin-top:14px">🎨 Colores</h2>
+<div class="g2"><div><label for="tc1">Acento</label><input id="tc1" type="color"></div><div><label for="tc2">Fondo</label><input id="tc2" type="color"></div><div><label for="tc3">Tarjetas</label><input id="tc3" type="color"></div></div>
+<button class="alt" id="tr" type="button" style="width:100%;margin-top:8px">Restablecer colores</button>
+<h2 style="margin-top:14px">💾 Respaldo</h2>
+<div class="chk"><input id="bh" type="checkbox" checked><label for="bh">Incluir historial de imágenes</label></div>
+<div class="row" style="margin-top:8px"><button class="alt" id="bx" type="button">Exportar respaldo</button><button class="alt" id="bi" type="button">Importar respaldo</button></div>
+<p class="note" id="bs">Incluye perfiles, ropa e historial. No incluye tu API key. Al importar, se agregan o actualizan los datos sin borrar los actuales.</p>
+<p class="note" id="su"></p>
+<input type="file" id="fb" accept="application/json,.json" hidden>
+</details>
+<nav id="tabs"></nav>
+<div id="v"></div>
+</main>
+<div id="sheet" hidden><div class="sh"><p>Elegir foto</p><button id="sg" type="button">Subir desde la galería</button><button id="sc" type="button">Tomar una foto</button><button class="alt" id="sx" type="button">Cancelar</button></div></div>
+<input type="file" id="fi" accept="image/*" hidden>
+<input type="file" id="fc" accept="image/*" capture="environment" hidden>
+<div id="vw" hidden><img id="vwi" alt="Vista ampliada"><p id="vwt"></p><div class="row"><a id="vwd" download="look.jpg"><button type="button" style="width:100%">Descargar</button></a><button class="alt" id="vwx" type="button" style="background:#fff;color:#111">Cerrar</button></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DEF = {openai:['gpt-image-1','gpt-4.1-mini'], gemini:['gemini-2.5-flash-image','gemini-2.5-flash']};
+const TIPOS = ['Prenda superior','Prenda inferior','Outfit completo','Calzado u otro'];
+const CATS = ['Superior','Inferior','Abrigo','Calzado','Accesorio'];
+
+// ---------- Base de datos local (IndexedDB) ----------
+const DB = new Promise((ok, no) => {
+  const r = indexedDB.open('probador', 1);
+  r.onupgradeneeded = () => ['profiles','history','closet'].forEach(s => r.result.createObjectStore(s, {keyPath:'id'}));
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const tx = async (s, m, f) => { const d = await DB; return new Promise((ok, no) => { const t = d.transaction(s, m), q = f(t.objectStore(s)); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); };
+const all = s => tx(s, 'readonly', o => o.getAll());
+const put = (s, v) => tx(s, 'readwrite', o => o.put(v));
+const del = (s, id) => tx(s, 'readwrite', o => o.delete(id));
+
+// ---------- Estado ----------
+const nj = () => ({id:Math.random().toString(36).slice(2), text:'', status:'', err:0, img:null, busy:0});
+const S = {tab:'perfil', mode:'d', cur:null, looks:[nj()], refs:[], rj:nj(), sz:'', cn:'', cc:'Superior', ci:null, sgt:'', sgi:null, sgr:'', sgl:[], sel:[], cj:nj(), cf:'Todas', cs:'rec', sgid:null, sgp:false, sgc:'Superior', base:0, pbusy:0, pst:''};
+let profiles = [], hist = [], closet = [], rid = 1;
+const P = () => profiles.find(p => p.id == S.cur);
+const CL = () => closet.filter(c => c.pid == S.cur);
+const resetCl = () => { S.sel = []; S.sgl = []; S.sgr = ''; S.sgi = null; S.sgid = null; S.sgp = false; S.cf = 'Todas'; S.base = 0; S.pst = ''; };
+
+// ---------- Ajustes ----------
+function loadCfg(){
+  try{
+    const s = JSON.parse(localStorage.getItem('probador2') || '{}');
+    $('prov').value = s.prov || 'openai'; $('key').value = s.key || ''; $('rem').checked = !!s.key;
+    $('model').value = s.model || DEF[$('prov').value][0]; $('m2').value = s.m2 || DEF[$('prov').value][1];
+    S.cur = s.cur || null;
+  }catch(e){ $('model').value = DEF.openai[0]; $('m2').value = DEF.openai[1]; }
+}
+function saveCfg(){
+  try{ localStorage.setItem('probador2', JSON.stringify({prov:$('prov').value, model:$('model').value, m2:$('m2').value, key:$('rem').checked ? $('key').value : '', cur:S.cur})); }catch(e){}
+}
+$('prov').onchange = () => { $('model').value = DEF[$('prov').value][0]; $('m2').value = DEF[$('prov').value][1]; saveCfg(); };
+['key','model','m2','rem'].forEach(i => $(i).onchange = saveCfg);
+
+// ---------- Utilidades ----------
+const readImg = (f, max) => new Promise(ok => {
+  const u = URL.createObjectURL(f), i = new Image();
+  i.onload = () => {
+    const k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas');
+    c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .88));
+  };
+  i.src = u;
+});
+const blob = async u => (await fetch(u)).blob();
+const b64 = u => u.split(',')[1];
+const fmt = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const today = () => fmt(new Date());
+const nUse = c => (c.uses || []).length;
+const POSN = ['Neutra', 'Pose 2', 'Pose 3'];
+const POSES = {
+  M:['de pie, de frente, postura neutra y relajada, brazos a los costados', 'pose de modelaje con una mano en la cadera, torso ligeramente girado y mirada a cámara', 'pose de modelaje caminando, a medio paso, mirando por encima del hombro'],
+  H:['de pie, de frente, postura neutra y relajada, brazos a los costados', 'pose de modelo con una mano en el bolsillo, peso en una pierna y mirada a cámara', 'pose de modelo con brazos cruzados, cuerpo ligeramente girado y mirada a cámara']
+};
+const toJpg = u => new Promise(ok => { const i = new Image(); i.onload = () => { try{ const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); ok(c.toDataURL('image/jpeg', .9)); }catch(e){ ok(u); } }; i.onerror = () => ok(u); i.src = u; });
+const genImg = async (pr, im) => toJpg($('prov').value === 'openai' ? await viaOpenAI(pr, im) : await viaGemini(pr, im));
+const baseOf = p => (S.base > 0 && p.poses && p.poses[S.base - 1]) ? p.poses[S.base - 1].img : p.photo;
+const baseUI = p => { const ps = p.poses || []; if(!ps.length) return ''; return '<p class="note" style="margin:0">Foto base para generar:</p><div class="chips">' + [['Original', 0], ...ps.map((x, i) => [POSN[i], i + 1])].map(([l, i]) => '<button class="' + (S.base == i ? '' : 'alt ') + 'mini chip" data-a="base" data-id="' + i + '" type="button">' + l + '</button>').join('') + '</div>'; };
+function view(src, txt, name){ $('vwi').src = src; $('vwt').textContent = txt; $('vwd').href = src; $('vwd').download = name + '.jpg'; $('vw').hidden = false; }
+const pick = (multi, cb) => {
+  const sh = $('sheet'), go = (el, m) => { sh.hidden = true; el.multiple = m; el.value = ''; el.onchange = () => cb([...el.files]); el.click(); };
+  sh.hidden = false;
+  $('sg').onclick = () => go($('fi'), !!multi);
+  $('sc').onclick = () => go($('fc'), false);
+  $('sx').onclick = () => { sh.hidden = true; };
+  sh.onclick = e => { if(e.target === sh) sh.hidden = true; };
+};
+async function jf(url, opt){ const r = await fetch(url, opt), j = await r.json(); if(!r.ok) throw new Error(j.error && j.error.message || r.status); return j; }
+const KEY = () => { const k = $('key').value.trim(); if(!k) throw new Error('Falta la API key (en Ajustes de IA).'); return k; };
+
+// ---------- Llamadas a la IA ----------
+async function viaOpenAI(prompt, imgs){
+  const fd = new FormData();
+  fd.append('model', $('model').value.trim());
+  for(const [i, u] of imgs.entries()) fd.append('image[]', await blob(u), 'i' + i + '.jpg');
+  fd.append('prompt', prompt); fd.append('size', '1024x1536');
+  const j = await jf('https://api.openai.com/v1/images/edits', {method:'POST', headers:{Authorization:'Bearer ' + KEY()}, body:fd});
+  const o = j.data && j.data[0];
+  if(o && o.b64_json) return 'data:image/png;base64,' + o.b64_json;
+  if(o && o.url) return o.url;
+  throw new Error('La respuesta no trajo imagen.');
+}
+async function viaGemini(prompt, imgs){
+  const u = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent($('model').value.trim()) + ':generateContent';
+  const parts = [{text:prompt}, ...imgs.map(x => ({inline_data:{mime_type:'image/jpeg', data:b64(x)}}))];
+  const j = await jf(u, {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':KEY()}, body:JSON.stringify({contents:[{parts}], generationConfig:{responseModalities:['TEXT','IMAGE']}})});
+  const ps = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+  const p = ps.find(x => x.inlineData || x.inline_data);
+  if(!p) throw new Error('Gemini no devolvió imagen. Prueba otra descripción.');
+  const d = p.inlineData || p.inline_data;
+  return 'data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data;
+}
+async function ask(text, imgs){
+  const m = $('m2').value.trim();
+  if($('prov').value === 'openai'){
+    const j = await jf('https://api.openai.com/v1/chat/completions', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + KEY()},
+      body:JSON.stringify({model:m, messages:[{role:'user', content:[{type:'text', text}, ...imgs.map(u => ({type:'image_url', image_url:{url:u}}))]}]})});
+    return j.choices[0].message.content;
+  }
+  const parts = [{text}, ...imgs.map(x => ({inline_data:{mime_type:'image/jpeg', data:b64(x)}}))];
+  const j = await jf('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':KEY()}, body:JSON.stringify({contents:[{parts}]})});
+  return (j.candidates[0].content.parts || []).map(p => p.text || '').join('');
+}
+
+// ---------- Generación ----------
+function st(j, msg, err){ j.status = msg; j.err = err ? 1 : 0; render(); }
+const KEEP = ' IMPORTANTE: conserva EXACTAMENTE las proporciones y medidas corporales de la persona. No adelgaces, estilices, alargues ni reduzcas cintura, cadera, pecho, brazos, piernas, rostro ni estatura; mantén el mismo volumen y complexión de la foto original. La ropa se adapta al cuerpo, nunca al revés.';
+const meas = p => { const m = p.m || {}, o = [['h','estatura'],['p','pecho/busto'],['c','cintura'],['ca','cadera'],['e','entrepierna']].filter(([k]) => m[k]).map(([k, l]) => l + ' ' + m[k] + ' cm'); return o.length ? ' Medidas reales de la persona (deben verse reflejadas sin cambios): ' + o.join(', ') + '.' : ''; };
+
+async function run(j, p, items, notes, label){
+  if(j.busy) return;
+  saveCfg(); j.busy = 1; st(j, 'Generando… puede tardar hasta un minuto.');
+  const base = 'Conserva exactamente a la misma persona: rostro, cabello, tono de piel, cuerpo, pose y fondo.' + KEEP + meas(p);
+  const prompt = items.length
+    ? 'La primera imagen es la persona. Las demás son prendas de referencia (' + items.map((r, i) => 'imagen ' + (i + 2) + ': ' + r.t).join('; ') + '). Edita la primera imagen. ' + base + ' Vístela con esas prendas, reproduciendo su diseño, color y estampado con fidelidad. ' + notes + ' Resultado fotorrealista, de cuerpo completo.'
+    : 'Edita esta foto. ' + base + ' Cambia únicamente la ropa por: ' + notes + '. Resultado fotorrealista, de cuerpo completo.';
+  const imgs = [baseOf(p), ...items.map(r => r.url)];
+  try{
+    j.img = await genImg(prompt, imgs);
+    const h = {id:Date.now(), pid:p.id, img:j.img, txt:label};
+    hist.push(h); await put('history', h);
+    j.busy = 0; st(j, 'Listo. Guardada en el historial.');
+  }catch(e){ j.busy = 0; st(j, 'No se pudo generar: ' + (e.message || e), 1); }
+}
+
+function gen(j, mode){
+  const p = P();
+  if(!p || !p.photo) return st(j, 'Elige un perfil con foto.', 1);
+  if(mode === 'd'){
+    if(!j.text.trim()) return st(j, 'Describe la vestimenta.', 1);
+    return run(j, p, [], j.text.trim(), j.text.trim());
+  }
+  const items = mode === 'r' ? S.refs : closet.filter(c => S.sel.includes(c.id)).map(c => ({url:c.img, t:c.cat + ' (' + c.name + ')'}));
+  if(!items.length) return st(j, mode === 'r' ? 'Agrega al menos una imagen de referencia.' : 'Selecciona al menos una prenda.', 1);
+  return run(j, p, items, j.text.trim(), (mode === 'r' ? 'Referencias: ' : 'Mi ropa: ') + items.map(i => i.t).join(', '));
+}
+
+async function genPoses(){
+  const p = P(); if(!p || !p.photo || S.pbusy) return;
+  S.pbusy = 1; p.poses = []; S.base = 0;
+  const H = p.g == 'H', pr = POSES[H ? 'H' : 'M'], wear = H ? 'camiseta blanca ajustada y shorts blancos ajustados' : 'top blanco ajustado y shorts blancos ajustados';
+  try{
+    for(let i = 0; i < 3; i++){
+      S.pst = 'Generando pose ' + (i + 1) + ' de 3…'; render();
+      const prompt = 'Edita esta foto. Conserva exactamente a la misma persona: rostro, cabello, tono de piel y cuerpo.' + KEEP + meas(p) + ' Fondo blanco liso de estudio. Viste a la persona con ' + wear + ', sin accesorios, para que se aprecie bien su complexión. Pose: ' + pr[i] + '. Cuerpo completo, fotorrealista.';
+      p.poses.push({img:await genImg(prompt, [p.photo])}); await put('profiles', p);
+    }
+    S.pst = 'Listo: ya puedes elegirlas como foto base en Probar.';
+  }catch(e){ S.pst = 'Error: ' + (e.message || e); }
+  S.pbusy = 0; render();
+}
+
+async function estSize(){
+  const p = P(), m = p.m || {};
+  if(!S.refs.length){ S.sz = '<p class="note">Agrega al menos una imagen de referencia.</p>'; return render(); }
+  S.sz = '<p class="note">Calculando…</p>'; render();
+  try{
+    const t = await ask('Eres asesor de tallas de ropa. Medidas de la persona en cm: estatura ' + (m.h || '?') + ', pecho/busto ' + (m.p || '?') + ', cintura ' + (m.c || '?') + ', cadera ' + (m.ca || '?') + ', entrepierna ' + (m.e || '?') + '. Las imágenes son prendas (' + S.refs.map((r, i) => (i + 1) + ': ' + r.t).join('; ') + '). Para cada una sugiere la talla (letras como S o XL, o numérica como 5 o 34, según el tipo de prenda; si aparece una etiqueta o tabla de tallas en la imagen, úsala). Responde en español, una línea por prenda con talla y motivo breve. Si faltan medidas, dilo.', S.refs.map(r => r.url));
+    S.sz = '<div class="box">' + esc(t) + '</div><p class="note">Estimación solo de referencia: no garantiza que esa sea exactamente tu talla.</p>';
+  }catch(e){ S.sz = '<p class="st err">' + esc(e.message) + '</p>'; }
+  render();
+}
+
+async function suggest(){
+  if(!CL().length){ S.sgr = '<p class="note">Primero guarda algunas prendas.</p>'; return render(); }
+  if(!S.sgi && !S.sgt.trim()){ S.sgr = '<p class="note">Sube una foto o describe la prenda.</p>'; return render(); }
+  const cl = CL().filter(c => c.id != S.sgid && c.cat != S.sgc).sort((a, b) => nUse(a) - nUse(b)).slice(0, 12);
+  if(!cl.length){ S.sgr = '<p class="note">No tienes prendas guardadas de otras categorías para combinar.</p>'; return render(); }
+  S.sgl = []; S.sgr = '<p class="note">Pensando…</p>'; render();
+  try{
+    const t = await ask('Eres estilista. La prenda nueva es de categoría ' + S.sgc + ' y NO debes sugerir prendas de esa categoría; completa el outfit solo con las otras. Prenda nueva: ' + (S.sgi ? 'la imagen 1. ' : '') + S.sgt + '. Mi ropa guardada, en el mismo orden que las imágenes que siguen a la prenda nueva: ' + cl.map((c, i) => '#' + (i + 1) + ' ' + c.name + ' (' + c.cat + ', usada ' + nUse(c) + ' veces)').join('; ') + '. Sugiere hasta 3 combinaciones usando solo estas prendas; prioriza las menos usadas para dar variedad. Responde ÚNICAMENTE con un arreglo JSON, sin texto extra ni comillas invertidas: [{"titulo":"nombre corto","prendas":[números de las prendas guardadas],"motivo":"una frase de por qué combinan (color, estilo, ocasión)"}]. Si nada combina, responde [].', [...(S.sgi ? [S.sgi] : []), ...cl.map(c => c.img)]);
+    let a = null;
+    try{ a = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1)); }catch(x){}
+    if(a && a.length){
+      S.sgl = a.map(s => ({titulo:String(s.titulo || 'Combinación'), motivo:String(s.motivo || ''), ids:(s.prendas || []).map(n => cl[n - 1] && cl[n - 1].id).filter(Boolean), j:nj()}));
+      S.sgr = '';
+    }else S.sgr = a ? '<p class="note">Nada de tu ropa guardada combina bien con esa prenda.</p>' : '<div class="box">' + esc(t) + '</div>';
+  }catch(e){ S.sgr = '<p class="st err">' + esc(e.message) + '</p>'; }
+  render();
+}
+
+function sugUI(s, i){
+  return '<div class="look" style="margin-top:12px"><header><span>' + esc(s.titulo) + '</span></header><p class="note" style="margin:0 0 8px">' + esc(s.motivo) + '</p><div class="refs">' + s.ids.map(id => { const c = closet.find(x => x.id == id); return c ? '<div class="ref"><img src="' + c.img + '" alt="' + esc(c.name) + '"><p class="note">' + esc(c.name) + '</p></div>' : ''; }).join('') + '</div><button data-a="gens" data-id="' + i + '" type="button" style="width:100%"' + (s.j.busy ? ' disabled' : '') + '>' + (s.j.img ? 'Probar de nuevo en mí' : 'Probar en mí') + '</button>' + jobUI(s.j, 'sug' + i) + '</div>';
+}
+
+// ---------- Vistas ----------
+const jobUI = (j, n) => (j.status ? '<div class="st' + (j.err ? ' err' : '') + '">' + j.status + '</div>' : '') +
+  (j.img ? '<img class="res" src="' + j.img + '" alt="Resultado"><a href="' + j.img + '" download="look-' + n + '.jpg"><button class="alt" type="button" style="width:100%;margin-top:8px">Descargar imagen</button></a>' : '');
+
+function vPerfil(){
+  const p = P();
+  let h = '<section><h2>👤 Perfil</h2>' + (profiles.length ? '<select id="psel" aria-label="Perfil" style="margin-bottom:8px">' + profiles.map(x => '<option value="' + x.id + '"' + (x.id == S.cur ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '') + '<button class="alt" data-a="newp" type="button" style="width:100%">Nuevo perfil</button></section>';
+  if(!p) return h + '<p class="note">Crea tu primer perfil para empezar.</p>';
+  const M = [['h','Estatura'],['p','Pecho / busto'],['c','Cintura'],['ca','Cadera'],['e','Entrepierna']];
+  return h + '<section><label for="pn">Nombre</label><input id="pn" data-f="pn" value="' + esc(p.name) + '">' +
+    '<div id="photoBox" style="margin-top:12px"><img src="' + (p.photo || '') + '"' + (p.photo ? '' : ' hidden') + ' alt="Tu foto de cuerpo completo"><div style="flex:1"><button class="alt" data-a="pphoto" type="button">' + (p.photo ? 'Cambiar foto' : 'Subir foto de cuerpo completo') + '</button><p class="note">De frente, cuerpo completo y con buena luz.</p></div></div>' +
+    '<h2 style="margin-top:14px">📏 Medidas (cm)</h2><div class="g2">' + M.map(([k, l]) => '<div><label for="m_' + k + '">' + l + '</label><input id="m_' + k + '" data-f="m:' + k + '" type="number" inputmode="decimal" value="' + (p.m[k] || '') + '"></div>').join('') + '</div>' +
+    '<div class="row" style="margin-top:14px"><button data-a="savep" type="button">Guardar perfil</button><button class="alt" data-a="delp" type="button">Eliminar</button></div></section>' +
+    '<section><h2>🧍 Poses base</h2><p class="note" style="margin:0 0 8px">Genera 3 fotos tuyas con fondo blanco y ropa neutra (una neutra y dos de modelaje). Luego las eliges como foto base al probar ropa.</p><label for="pg">Poses de</label><select id="pg" data-f="pg"><option value="M"' + (p.g != 'H' ? ' selected' : '') + '>Mujer</option><option value="H"' + (p.g == 'H' ? ' selected' : '') + '>Hombre</option></select><button data-a="gp" type="button" style="width:100%;margin-top:8px"' + (S.pbusy || !p.photo ? ' disabled' : '') + '>' + ((p.poses || []).length ? 'Generar poses de nuevo' : 'Generar 3 poses') + '</button>' + (S.pst ? '<p class="note">' + esc(S.pst) + '</p>' : '') + ((p.poses || []).length ? '<div class="gr" style="margin-top:8px">' + p.poses.map((x, i) => '<div class="hi"><img data-a="vp" data-id="' + i + '" src="' + x.img + '" alt="' + POSN[i] + '"><p class="note">' + POSN[i] + '</p></div>').join('') + '</div>' : '') + '</section>';
+}
+
+function vProbar(){
+  const p = P();
+  if(!p || !p.photo) return '<section><p>Crea o elige un perfil con foto en la pestaña Perfil.</p></section>';
+  const seg = '<div class="row" style="margin-bottom:12px">' + [['md','d','Describir'],['mr','r','Referencias'],['mc','c','Mi ropa']].map(([a, m, l]) => '<button class="' + (S.mode == m ? '' : 'alt') + '" data-a="' + a + '" type="button">' + l + '</button>').join('') + '</div>' + baseUI(p);
+  if(S.mode == 'd') return '<section>' + seg + S.looks.map((l, i) => '<div class="look"><header><span>Vestimenta ' + (i + 1) + '</span>' + (S.looks.length > 1 ? '<button class="alt mini" style="width:auto" data-a="del" data-id="' + l.id + '" type="button">Quitar</button>' : '') + '</header><textarea data-f="lt:' + l.id + '" placeholder="Ej.: camisa de lino blanca, jeans oscuros y tenis blancos">' + esc(l.text) + '</textarea><div class="row" style="margin-top:8px"><button data-a="gen" data-id="' + l.id + '" type="button"' + (l.busy ? ' disabled' : '') + '>' + (l.img ? 'Generar de nuevo' : 'Generar') + '</button></div>' + jobUI(l, i + 1) + '</div>').join('') +
+    '<div class="row"><button class="alt" data-a="addl" type="button">Agregar otra</button><button data-a="genall" type="button">Generar todas</button></div></section>';
+  if(S.mode == 'c') return '<section>' + seg + (CL().length ? '<div class="refs">' + CL().map(c => { const on = S.sel.includes(c.id); return '<div class="ref"><img src="' + c.img + '" alt="' + esc(c.name) + '"' + (on ? ' style="outline:3px solid var(--acc)"' : '') + '><p class="note">' + esc(c.name) + ' · ' + c.cat + '</p><button class="' + (on ? '' : 'alt ') + 'mini" data-a="tsel" data-id="' + c.id + '" type="button">' + (on ? 'Seleccionada ✓' : 'Seleccionar') + '</button></div>'; }).join('') + '</div>' : '<p class="note">Primero guarda prendas en la pestaña Mi ropa.</p>') +
+    '<label for="cnt">Notas (opcional)</label><textarea id="cnt" data-f="cnt">' + esc(S.cj.text) + '</textarea><div class="row" style="margin-top:10px"><button data-a="genc" type="button"' + (S.cj.busy ? ' disabled' : '') + '>Generar imagen</button></div>' + jobUI(S.cj, 'ropa') + '</section>';
+  return '<section>' + seg + '<div class="refs">' + S.refs.map(r => '<div class="ref"><img src="' + r.url + '" alt="Referencia"><select data-f="rt:' + r.id + '" aria-label="Tipo de prenda">' + TIPOS.map(t => '<option' + (t == r.t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select><button class="alt mini" data-a="delr" data-id="' + r.id + '" type="button">Quitar</button></div>').join('') + '</div>' +
+    '<button class="alt" data-a="addr" type="button" style="width:100%">Agregar imagen de referencia</button><p class="note">De la galería o con la cámara. Puedes agregar varias (por ejemplo una camisa y un pantalón por separado).</p>' +
+    '<label for="rn">Notas (opcional)</label><textarea id="rn" data-f="rn">' + esc(S.rj.text) + '</textarea>' +
+    '<div class="row" style="margin-top:10px"><button data-a="genr" type="button"' + (S.rj.busy ? ' disabled' : '') + '>Generar imagen</button><button class="alt" data-a="size" type="button">Estimar talla</button></div>' + jobUI(S.rj, 'ref') + S.sz + '</section>';
+}
+
+function vHist(){
+  const hs = hist.filter(h => h.pid == S.cur).sort((a, b) => b.id - a.id);
+  return '<section><h2>🖼️ Historial</h2>' + (hs.length ? '<div class="gr">' + hs.map(h => '<div class="hi"><img data-a="vh" data-id="' + h.id + '" style="cursor:zoom-in" loading="lazy" src="' + h.img + '" alt="Imagen generada"><p class="note">' + new Date(h.id).toLocaleDateString() + ' · ' + esc((h.txt || '').slice(0, 60)) + '</p><a href="' + h.img + '" download="look-' + h.id + '.jpg"><button class="alt mini" type="button" style="margin-top:6px">Descargar</button></a><button class="alt mini" data-a="delh" data-id="' + h.id + '" type="button" style="margin-top:6px">Borrar</button></div>').join('') + '</div>' : '<p class="note">Aún no hay imágenes para este perfil.</p>') + '</section>';
+}
+
+function vRopa(){
+  const p = P();
+  if(!p) return '<section><p>Crea o elige un perfil en la pestaña Perfil para guardar su ropa.</p></section>';
+  const L0 = CL(), d30 = new Date(); d30.setDate(d30.getDate() - 30);
+  const cut = fmt(d30), td = today();
+  let L = L0.filter(c => S.cf == 'Todas' || c.cat == S.cf);
+  if(S.cs == 'mas') L = [...L].sort((a, b) => nUse(b) - nUse(a));
+  else if(S.cs == 'menos') L = [...L].sort((a, b) => nUse(a) - nUse(b));
+  const used = L0.filter(nUse).sort((a, b) => nUse(b) - nUse(a)).slice(0, 3);
+  const rest = [...L0].sort((a, b) => nUse(a) - nUse(b)).slice(0, 3);
+  const idle = L0.filter(c => !(c.uses || []).some(x => x >= cut)).length;
+  const mx = Math.max(1, ...L0.map(nUse));
+  const bar = c => '<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><img src="' + c.img + '" alt="" style="width:36px;height:48px;object-fit:cover;border-radius:6px"><div style="flex:1;min-width:0"><div class="note" style="margin:0 0 3px">' + esc(c.name) + '</div><div style="background:var(--line);border-radius:6px;height:10px"><div style="width:' + Math.round(nUse(c) / mx * 100) + '%;min-width:' + (nUse(c) ? '4px' : '0') + ';background:var(--acc);height:10px;border-radius:6px"></div></div></div><b>' + nUse(c) + '</b></div>';
+  const stats = L0.length ? '<h2>📊 Uso de tu ropa</h2><p class="note" style="margin:0">🔥 Más usadas</p>' + (used.length ? used.map(bar).join('') : '<p class="note">Aún no marcas ninguna como usada.</p>') + '<p class="note" style="margin:8px 0 0">🧊 Menos usadas</p>' + rest.map(bar).join('') + '<p class="note">😴 Sin usar en 30 días: <b>' + idle + '</b> de ' + L0.length + '</p>' : '';
+  const sel = S.sgid ? L0.find(c => c.id == S.sgid) : null;
+  const chips = ['Todas', ...CATS].map(f => '<button class="' + (S.cf == f ? '' : 'alt ') + 'mini chip" data-a="cf" data-id="' + f + '" type="button">' + f + ' (' + (f == 'Todas' ? L0.length : L0.filter(c => c.cat == f).length) + ')</button>').join('');
+  const card = c => {
+    const u = (c.uses || []).slice().sort(), on = u.includes(td);
+    return '<div class="ref"><img src="' + c.img + '" alt="' + esc(c.name) + '"><p class="note">' + esc(c.name) + ' · ' + c.cat + '<br>Usada ' + u.length + (u.length == 1 ? ' vez' : ' veces') + (u.length ? ' · última: ' + u[u.length - 1] : '') + '</p><button class="' + (on ? '' : 'alt ') + 'mini" data-a="used" data-id="' + c.id + '" type="button">' + (on ? 'Usada hoy ✓' : 'Usada hoy') + '</button><button class="alt mini" data-a="delc" data-id="' + c.id + '" type="button" style="margin-top:6px">Borrar</button></div>';
+  };
+  return '<section><h2>➕ Agregar prenda a ' + esc(p.name) + '</h2><div class="row"><button class="alt" data-a="pc" type="button">' + (S.ci ? 'Foto lista ✓' : 'Subir o tomar foto') + '</button><select data-f="cc" aria-label="Categoría">' + CATS.map(c => '<option' + (c == S.cc ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></div>' +
+    '<input data-f="cn" placeholder="Nombre (ej.: jeans azul recto)" value="' + esc(S.cn) + '" style="margin-top:8px"><button data-a="addc" type="button" style="width:100%;margin-top:8px">Guardar prenda</button></section>' +
+    '<section><h2>✨ ¿Con qué combino esto?</h2><p class="note" style="margin:0 0 8px">Sube o toma la foto de una prenda, elige una que ya tengas guardada, o descríbela.</p><div class="row"><button class="alt" data-a="ps" type="button">' + (S.sgi && !sel ? 'Foto lista ✓' : 'Subir o tomar foto') + '</button><button class="alt" data-a="pgs" type="button">' + (S.sgp ? 'Cerrar lista' : 'Elegir de mi ropa') + '</button></div>' +
+    (sel ? '<p class="note">Prenda elegida: <b>' + esc(sel.name) + '</b></p>' : '') +
+    (S.sgp ? (L0.length ? '<div class="refs" style="margin-top:8px">' + L0.map(c => '<button class="alt" data-a="sgpick" data-id="' + c.id + '" type="button" style="padding:4px"><img src="' + c.img + '" alt="' + esc(c.name) + '" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block"><span class="note">' + esc(c.name) + '</span></button>').join('') + '</div>' : '<p class="note">Aún no guardas prendas.</p>') : '') +
+    '<label for="sgc">Tipo de la prenda nueva</label><select id="sgc" data-f="sgc">' + CATS.map(c => '<option' + (c == S.sgc ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
+    '<input data-f="sgt" placeholder="O descríbela (ej.: playera negra oversize)" value="' + esc(S.sgt) + '" style="margin-top:8px"><button data-a="sug" type="button" style="width:100%;margin-top:8px">Sugerir combinaciones</button>' + S.sgr + S.sgl.map(sugUI).join('') + '</section>' +
+    '<section><h2>🧥 Ropa de ' + esc(p.name) + '</h2>' + stats + '<div class="chips">' + chips + '</div><select data-f="cs" aria-label="Ordenar" style="margin-bottom:10px"><option value="rec"' + (S.cs == 'rec' ? ' selected' : '') + '>Orden: como las guardé</option><option value="mas"' + (S.cs == 'mas' ? ' selected' : '') + '>Orden: más usadas</option><option value="menos"' + (S.cs == 'menos' ? ' selected' : '') + '>Orden: menos usadas</option></select>' +
+    (L.length ? '<div class="refs">' + L.map(card).join('') + '</div>' : '<p class="note">' + (L0.length ? 'No hay prendas en esta categoría.' : 'Aún no guardas prendas.') + '</p>') + '</section>';
+}
+
+function render(){
+  $('tabs').innerHTML = [['perfil','👤','Perfil'],['probar','👗','Probar'],['historial','🖼️','Historial'],['ropa','🧥','Ropa']].map(([k, i, l]) => '<button class="' + (S.tab == k ? '' : 'alt') + '" data-a="tab" data-id="' + k + '" type="button"><span class="ic">' + i + '</span>' + l + '</button>').join('');
+  $('v').innerHTML = {perfil:vPerfil, probar:vProbar, historial:vHist, ropa:vRopa}[S.tab]();
+}
+
+// ---------- Eventos ----------
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if(!b) return;
+  const a = b.dataset.a, id = b.dataset.id, p = P();
+  if(a == 'tab'){ S.tab = id; }
+  else if(a == 'newp'){ const n = {id:Date.now(), name:'Perfil ' + (profiles.length + 1), m:{}, photo:null}; profiles.push(n); S.cur = n.id; resetCl(); await put('profiles', n); saveCfg(); }
+  else if(a == 'pphoto'){ return pick(0, async ([f]) => { if(f){ p.photo = await readImg(f, 1280); await put('profiles', p); render(); } }); }
+  else if(a == 'savep'){ await put('profiles', p); b.textContent = 'Guardado ✓'; return; }
+  else if(a == 'delp'){
+    if(!confirm('¿Eliminar este perfil y su historial?')) return;
+    for(const h of hist.filter(h => h.pid == p.id)) await del('history', h.id);
+    hist = hist.filter(h => h.pid != p.id); await del('profiles', p.id);
+    for(const c of closet.filter(c => c.pid == p.id)) await del('closet', c.id);
+    closet = closet.filter(c => c.pid != p.id);
+    profiles = profiles.filter(x => x.id != p.id); S.cur = profiles[0] ? profiles[0].id : null; resetCl(); saveCfg();
+  }
+  else if(a == 'md') S.mode = 'd';
+  else if(a == 'mr') S.mode = 'r';
+  else if(a == 'mc') S.mode = 'c';
+  else if(a == 'del') S.looks = S.looks.filter(l => l.id != id);
+  else if(a == 'addl') S.looks.push(nj());
+  else if(a == 'gen') return gen(S.looks.find(l => l.id == id), 'd');
+  else if(a == 'genall'){ for(const l of S.looks) if(l.text.trim()) await gen(l, 'd'); return; }
+  else if(a == 'addr'){ return pick(1, async fs => { for(const f of fs) S.refs.push({id:rid++, url:await readImg(f, 1024), t:TIPOS[0]}); render(); }); }
+  else if(a == 'delr') S.refs = S.refs.filter(r => r.id != id);
+  else if(a == 'genr') return gen(S.rj, 'r');
+  else if(a == 'size') return estSize();
+  else if(a == 'delh'){ await del('history', +id); hist = hist.filter(h => h.id != id); }
+  else if(a == 'pc'){ return pick(0, async ([f]) => { if(f){ S.ci = await readImg(f, 640); render(); } }); }
+  else if(a == 'addc'){
+    if(!S.ci) return alert('Primero sube la foto de la prenda.');
+    const c = {id:Date.now(), name:S.cn.trim() || 'Prenda', cat:S.cc, img:S.ci, pid:S.cur};
+    closet.push(c); await put('closet', c); S.ci = null; S.cn = '';
+  }
+  else if(a == 'delc'){ await del('closet', +id); closet = closet.filter(c => c.id != id); }
+  else if(a == 'ps'){ return pick(0, async ([f]) => { if(f){ S.sgi = await readImg(f, 640); S.sgid = null; render(); } }); }
+  else if(a == 'tsel') S.sel = S.sel.includes(+id) ? S.sel.filter(x => x != +id) : [...S.sel, +id];
+  else if(a == 'genc') return gen(S.cj, 'c');
+  else if(a == 'gens'){
+    const s = S.sgl[+id], pp = P();
+    if(!pp || !pp.photo) return st(s.j, 'Elige un perfil con foto.', 1);
+    const items = [...(S.sgi ? [{url:S.sgi, t:'Prenda nueva'}] : []), ...s.ids.map(i => closet.find(c => c.id == i)).filter(Boolean).map(c => ({url:c.img, t:c.cat + ' (' + c.name + ')'}))];
+    return run(s.j, pp, items, (S.sgi ? '' : 'La prenda nueva es: ' + S.sgt + '. ') + s.titulo + '.', 'Combinación: ' + s.titulo);
+  }
+  else if(a == 'cf') S.cf = id;
+  else if(a == 'base') S.base = +id;
+  else if(a == 'gp') return genPoses();
+  else if(a == 'vp'){ view(p.poses[+id].img, POSN[+id], 'pose-' + id); return; }
+  else if(a == 'vh'){ const h = hist.find(x => x.id == id); view(h.img, new Date(h.id).toLocaleString() + ' · ' + (h.txt || ''), 'look-' + h.id); return; }
+  else if(a == 'pgs') S.sgp = !S.sgp;
+  else if(a == 'sgpick'){ const c = closet.find(x => x.id == id); if(c){ S.sgi = c.img; S.sgid = c.id; S.sgc = c.cat; S.sgp = false; } }
+  else if(a == 'used'){
+    const c = closet.find(x => x.id == id), d = today();
+    c.uses = c.uses || [];
+    c.uses = c.uses.includes(d) ? c.uses.filter(x => x != d) : [...c.uses, d];
+    await put('closet', c);
+  }
+  else if(a == 'sug') return suggest();
+  render();
+});
+document.addEventListener('input', e => {
+  const f = e.target.dataset.f; if(!f) return;
+  const v = e.target.value, [k, x] = f.split(':'), p = P();
+  if(k == 'pn') p.name = v;
+  else if(k == 'm') p.m[x] = v;
+  else if(k == 'lt') S.looks.find(l => l.id == x).text = v;
+  else if(k == 'rn') S.rj.text = v;
+  else if(k == 'cnt') S.cj.text = v;
+  else if(k == 'rt') S.refs.find(r => r.id == x).t = v;
+  else if(k == 'cn') S.cn = v;
+  else if(k == 'cc') S.cc = v;
+  else if(k == 'sgc') S.sgc = v;
+  else if(k == 'pg') p.g = v;
+  else if(k == 'cs'){ S.cs = v; render(); }
+  else if(k == 'sgt') S.sgt = v;
+});
+document.addEventListener('change', e => { if(e.target.id == 'psel'){ S.cur = e.target.value; resetCl(); saveCfg(); render(); } });
+
+// ---------- Respaldo ----------
+$('bx').onclick = () => {
+  try{
+    const d = {app:'probador-ia', v:1, date:new Date().toISOString(), profiles, closet, history:$('bh').checked ? hist : []};
+    const u = URL.createObjectURL(new Blob([JSON.stringify(d)], {type:'application/json'}));
+    const a = document.createElement('a'); a.href = u; a.download = 'respaldo-probador-' + today() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 15000);
+    $('bs').textContent = 'Respaldo exportado: revisa tus descargas.';
+  }catch(e){ $('bs').textContent = 'No se pudo exportar: ' + e.message; }
+};
+$('bi').onclick = () => $('fb').click();
+$('fb').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const d = JSON.parse(await f.text());
+    if(d.app !== 'probador-ia') throw new Error('El archivo no es un respaldo de esta app.');
+    const n = (d.profiles || []).length, r = (d.closet || []).length, h = (d.history || []).length;
+    if(!confirm('Se agregarán o actualizarán ' + n + ' perfiles, ' + r + ' prendas y ' + h + ' imágenes del historial. ¿Continuar?')) return;
+    for(const [s, arr] of [['profiles', d.profiles], ['closet', d.closet], ['history', d.history]]) for(const x of arr || []) await put(s, x);
+    [profiles, hist, closet] = await Promise.all([all('profiles'), all('history'), all('closet')]);
+    if(!profiles.find(p => p.id == S.cur)) S.cur = profiles[0] ? profiles[0].id : null;
+    saveCfg(); render(); $('bs').textContent = 'Respaldo importado.';
+  }catch(err){ $('bs').textContent = 'No se pudo importar: ' + err.message; }
+  e.target.value = '';
+};
+
+// ---------- Colores y almacenamiento ----------
+$('vwx').onclick = () => { $('vw').hidden = true; };
+$('vw').onclick = e => { if(e.target === $('vw')) $('vw').hidden = true; };
+const lum = h => { const n = parseInt(h.slice(1), 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; };
+function applyTheme(t){
+  const r = document.documentElement.style;
+  ['--acc','--accI','--bg','--card','--ink','--mut','--line'].forEach(k => r.removeProperty(k));
+  if(!t) return;
+  const L = lum(t.bg) > .5;
+  r.setProperty('--acc', t.acc); r.setProperty('--accI', lum(t.acc) > .55 ? '#10151c' : '#ffffff');
+  r.setProperty('--bg', t.bg); r.setProperty('--card', t.card);
+  r.setProperty('--ink', L ? '#16202c' : '#e9eef4'); r.setProperty('--mut', L ? '#64707e' : '#93a0ae'); r.setProperty('--line', L ? '#d9dfe6' : '#2a3441');
+}
+let theme = null; try{ theme = JSON.parse(localStorage.getItem('probador_theme') || 'null'); }catch(e){}
+const setInputs = () => { $('tc1').value = theme ? theme.acc : '#2447e8'; $('tc2').value = theme ? theme.bg : '#f2f4f7'; $('tc3').value = theme ? theme.card : '#ffffff'; };
+['tc1','tc2','tc3'].forEach(i => $(i).oninput = () => { theme = {acc:$('tc1').value, bg:$('tc2').value, card:$('tc3').value}; try{ localStorage.setItem('probador_theme', JSON.stringify(theme)); }catch(e){} applyTheme(theme); });
+$('tr').onclick = () => { theme = null; try{ localStorage.removeItem('probador_theme'); }catch(e){} applyTheme(null); setInputs(); };
+applyTheme(theme); setInputs();
+(async () => { try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); const e = await navigator.storage.estimate(); $('su').textContent = 'Almacenamiento: ' + (e.usage / 1048576).toFixed(0) + ' MB usados de ~' + (e.quota / 1048576).toFixed(0) + ' MB disponibles.'; }catch(x){} })();
+
+// ---------- Inicio ----------
+(async () => {
+  loadCfg();
+  try{ [profiles, hist, closet] = await Promise.all([all('profiles'), all('history'), all('closet')]); }catch(e){}
+  if(!profiles.find(p => p.id == S.cur)) S.cur = profiles[0] ? profiles[0].id : null;
+  for(const c of closet) if(!c.pid && S.cur){ c.pid = S.cur; await put('closet', c); }
+  render();
+})();
+</script>
+</body>
+</html>
